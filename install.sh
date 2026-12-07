@@ -60,36 +60,21 @@ if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
     exit 1
 fi
 
-# Salva o JSON num arquivo temporário pra extrair os dados com segurança
-TMP_JSON=$(mktemp)
-echo "$FIREBASE_RESPONSE" > "$TMP_JSON"
+NODE_ID=$(echo "$FIREBASE_RESPONSE" | grep -o '"[^"]*":{[^}]*"client_key":"'"$USER_KEY"'"' | head -n 1 | cut -d'"' -f2)
+STATUS=$(echo "$FIREBASE_RESPONSE" | grep -A 10 "\"$USER_KEY\"" | grep -o '"status":"[^"]*"' | head -n 1 | cut -d'"' -f4)
 
-# Encontra o NODE_ID do cliente (usando sed puro)
-NODE_ID=$(grep -o "\"[^\"]*\":{[^}]*\"client_key\":\"$USER_KEY\"" "$TMP_JSON" | head -n 1 | cut -d'"' -f2)
-
-if [ -z "$NODE_ID" ]; then
-    echo -e "${RED}[!] Key inválida ou não encontrada.${NC}"
-    rm -f "$TMP_JSON"
+if [ -z "$NODE_ID" ] || [ "$STATUS" != "ativada" ]; then
+    echo -e "${RED}[!] Key inválida, expirada ou banida.${NC}"
     exit 1
 fi
-
-# Validação do Status
-STATUS=$(grep -A 20 "\"client_key\":\"$USER_KEY\"" "$TMP_JSON" | grep -o '"status":"[^"]*"' | head -n 1 | cut -d'"' -f4)
-if [ "$STATUS" != "ativada" ]; then
-    echo -e "${RED}[!] Key desativada ou expirada.${NC}"
-    rm -f "$TMP_JSON"
-    exit 1
-fi
-
 echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
 sleep 1
 
-# --- ATIVAÇÃO DA DATA (SED) ---
+# --- ATIVAÇÃO DA DATA ---
 echo -e "${YELLOW}[*] Verificando data de ativação...${NC}"
-DATA_INICIO=$(grep -A 20 "\"client_key\":\"$USER_KEY\"" "$TMP_JSON" | grep -o '"data_inicio_servidor":[0-9]*' | head -n 1 | cut -d':' -f2)
+DATA_INICIO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/data_inicio_servidor.json" | tr -d '"')
 
-if [ -z "$DATA_INICIO" ] || [ "$DATA_INICIO" == "0" ]; then
-    echo -e "${YELLOW}[*] Primeiro uso detectado. Iniciando contagem...${NC}"
+if [ -z "$DATA_INICIO" ] || [ "$DATA_INICIO" == "null" ] || [ "$DATA_INICIO" == "0" ]; then
     AGORA=$(date +%s%3N)
     curl -s -X PATCH -d "{\"data_inicio_servidor\":$AGORA}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
     DATA_INICIO=$AGORA
@@ -99,30 +84,29 @@ else
 fi
 sleep 1
 
-# --- CAPTURA DE HWID (BLINDADO) ---
+# --- CAPTURA DE HWID ISOLADA ---
 echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
-HWID_TEMP=$(mktemp)
-( timeout 3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null ) &
+( 
+    HWID_TEMP=$(mktemp)
+    timeout 3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null
+    CLIENT_HWID=$(cat "$HWID_TEMP" | tr -d '\r\n')
+    rm -f "$HWID_TEMP"
+    
+    if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
+        curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
+    fi
+) &
+sleep 2
 wait
-CLIENT_HWID=$(cat "$HWID_TEMP" | tr -d '\r\n')
-rm -f "$HWID_TEMP"
-
-if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
-    curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
-else
-    CLIENT_HWID="NÃO REGISTRADO"
-fi
 
 # --- HUD DE DADOS DO CLIENTE ---
 MODELO=$(getprop ro.product.model 2>/dev/null || echo "Desconhecido")
 ANDROID_VER=$(getprop ro.build.version.release 2>/dev/null || echo "Desconhecido")
-MAC_ADDR=$(adb shell ip link show wlan0 2>/dev/null | awk '/link\/ether/ {print $2}' | tr '[:lower:]' '[:upper:]')
-if [ -z "$MAC_ADDR" ]; then MAC_ADDR="SEM WIFI"; fi
+HWID_ATUAL=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
+if [ -z "$HWID_ATUAL" ] || [ "$HWID_ATUAL" == "null" ]; then HWID_ATUAL="NÃO REGISTRADO"; fi
 
-DIAS_TOTAL=$(grep -A 20 "\"client_key\":\"$USER_KEY\"" "$TMP_JSON" | grep -o '"dias":"[0-9]*"' | head -n 1 | cut -d'"' -f4)
-if [ -z "$DIAS_TOTAL" ]; then DIAS_TOTAL=30; fi
-
-rm -f "$TMP_JSON"
+DIAS_TOTAL=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/dias.json" | tr -d '"')
+if [ -z "$DIAS_TOTAL" ] || [ "$DIAS_TOTAL" == "null" ]; then DIAS_TOTAL=30; fi
 
 AGORA_MS=$(date +%s%3N)
 EXPIRA_MS=$((DATA_INICIO + (DIAS_TOTAL * 24 * 60 * 60 * 1000)))
@@ -147,11 +131,8 @@ echo -e ""
 echo -e "${WHITE}KEY CADASTRADA${NC}                ${GREEN}${USER_KEY}${NC}"
 echo -e "${BLACK}Key Cadastrada no servidor${NC}"
 echo -e ""
-echo -e "${WHITE}ID DISPOSITIVOS${NC}               ${GREEN}${CLIENT_HWID}${NC}"
+echo -e "${WHITE}ID DISPOSITIVOS${NC}               ${GREEN}${HWID_ATUAL}${NC}"
 echo -e "${BLACK}ID de pareamento do Dispositivo${NC}"
-echo -e ""
-echo -e "${WHITE}UID SERVIDOR${NC}                  ${GREEN}${MAC_ADDR}${NC}"
-echo -e "${BLACK}UID Hospedagem Android${NC}"
 echo -e ""
 echo -e "${WHITE}DIAS RESTANTE${NC}                 ${GREEN}${TEMPO_STR}${NC}"
 echo -e "${BLACK}Dias restante de uso${NC}"
