@@ -99,7 +99,7 @@ echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
 sleep 2
 wait
 
-# --- HUD DE DADOS DO CLIENTE ---
+# --- PREPARA HUD DE DADOS DO CLIENTE ---
 MODELO=$(getprop ro.product.model 2>/dev/null || echo "Desconhecido")
 ANDROID_VER=$(getprop ro.build.version.release 2>/dev/null || echo "Desconhecido")
 HWID_ATUAL=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
@@ -120,35 +120,22 @@ else
     TEMPO_STR="EXPIRADO"
 fi
 
-printf "\033c"
-echo -e "${BLACK}==========================================${NC}"
-echo -e ""
-echo -e "${WHITE}${MODELO}${NC}"
-echo -e "${GREEN}Android ${ANDROID_VER}${NC}"
-echo -e ""
-echo -e "${GREEN}█${NC} ${GREEN}Dados Clientes${NC}"
-echo -e ""
-echo -e "${WHITE}KEY CADASTRADA${NC}                ${GREEN}${USER_KEY}${NC}"
-echo -e "${BLACK}Key Cadastrada no servidor${NC}"
-echo -e ""
-echo -e "${WHITE}ID DISPOSITIVOS${NC}               ${GREEN}${HWID_ATUAL}${NC}"
-echo -e "${BLACK}ID de pareamento do Dispositivo${NC}"
-echo -e ""
-echo -e "${WHITE}DIAS RESTANTE${NC}                 ${GREEN}${TEMPO_STR}${NC}"
-echo -e "${BLACK}Dias restante de uso${NC}"
-echo -e ""
-echo -e "${BLACK}==========================================${NC}"
-echo -e ""
-echo -e "${YELLOW}Pressione ENTER para abrir o menu...${NC}"
-read -r < /dev/tty
-
 # --- MENU ---
 declare -A ESTADO
 ESTADO[1]=0
 
 while true; do
     printf "\033c"
+    # Topo com os dados do cliente
     echo -e "${BLACK}==========================================${NC}"
+    echo -e "${WHITE}${MODELO}${NC} | ${GREEN}Android ${ANDROID_VER}${NC}"
+    echo -e "${BLACK}==========================================${NC}"
+    echo -e "${GREEN}█${NC} ${GREEN}Dados Clientes${NC}"
+    echo -e "${WHITE}KEY:${NC} ${GREEN}${USER_KEY}${NC}"
+    echo -e "${WHITE}ID:${NC}  ${GREEN}${HWID_ATUAL}${NC}"
+    echo -e "${WHITE}EXPIRA:${NC} ${GREEN}${TEMPO_STR}${NC}"
+    echo -e "${BLACK}==========================================${NC}\n"
+
     echo -e "${BLACK}              REMOTE 3ENVOLV              ${NC}"
     echo -e "${BLACK}==========================================${NC}\n"
 
