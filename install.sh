@@ -91,20 +91,33 @@ else
 fi
 sleep 1
 
-# --- CAPTURA DE HWID ISOLADA (MANTIDA IGUAL) ---
+# --- CAPTURA DE HWID ISOLADA (COM TRAVA RÍGIDA) ---
 echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
-( 
+(
     HWID_TEMP=$(mktemp)
     timeout 3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null
     CLIENT_HWID=$(cat "$HWID_TEMP" | tr -d '\r\n')
     rm -f "$HWID_TEMP"
-    
+
     if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
+        HWID_BANCO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
+        
+        # Trava rígida: se já tem um ID salvo e for diferente do atual, BLOQUEIA.
+        if [ -n "$HWID_BANCO" ] && [ "$HWID_BANCO" != "null" ] && [ "$HWID_BANCO" != "1" ] && [ "$HWID_BANCO" != "$CLIENT_HWID" ]; then
+            echo -e "\n${RED}[!] Key bloqueada: registrada em outro dispositivo.${NC}" > /dev/tty
+            exit 1
+        fi
+        
+        # Se for novo, registra.
         curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
     fi
 ) &
+CAPTURA_PID=$!
 sleep 2
-wait
+wait $CAPTURA_PID
+if [ $? -ne 0 ]; then
+    exit 1
+fi
 
 # --- PREPARA HUD DE DADOS DO CLIENTE ---
 MODELO=$(getprop ro.product.model 2>/dev/null || echo "Desconhecido")
