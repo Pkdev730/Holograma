@@ -17,10 +17,10 @@ DATA_FALSA="202611211357.00"
 LOGCAT_PKG="com.dp.logcatapp"
 
 # --- CHECA DEPENDÊNCIAS ---
-for cmd in adb curl unzip find; do
+for cmd in adb curl unzip find jq; do
     if ! command -v $cmd &> /dev/null; then
         printf "\033c"
-        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip${NC}"
+        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip jq${NC}"
         exit 1
     fi
 done
@@ -53,6 +53,7 @@ echo -e "${BLACK}==========================================${NC}\n"
 echo -n "Digite sua Key: "; read -r USER_KEY < /dev/tty
 USER_KEY=$(echo "$USER_KEY" | xargs) # Remove espaços invisíveis
 
+# Puxa todo o banco em JSON e usa o jq pra achar o nó exato e o status
 FIREBASE_RESPONSE=$(curl -s --max-time 5 "${FIREBASE_URL}/KeysUsers.json")
 
 if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
@@ -60,43 +61,46 @@ if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
     exit 1
 fi
 
-STATUS=$(echo "$FIREBASE_RESPONSE" | grep -o "\"$USER_KEY\".*\"status\":\"ativada\"" | head -n 1)
+# O jq procura o nó onde o client_key bate com a key digitada
+NODE_ID=$(echo "$FIREBASE_RESPONSE" | jq -r "to_entries[] | select(.value.client_key == \"${USER_KEY}\") | .key" | head -n 1)
+STATUS=$(echo "$FIREBASE_RESPONSE" | jq -r "to_entries[] | select(.value.client_key == \"${USER_KEY}\") | .value.status" | head -n 1)
 
-if [ -z "$STATUS" ]; then 
+if [ -z "$NODE_ID" ] || [ "$NODE_ID" == "null" ] || [ "$STATUS" != "ativada" ]; then
     echo -e "${RED}[!] Key inválida, expirada ou banida.${NC}"
     exit 1
 fi
 echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
 sleep 1
 
+# --- ATIVAÇÃO DA DATA (PRIMEIRO USO) ---
+echo -e "${YELLOW}[*] Verificando data de ativação...${NC}"
+DATA_INICIO=$(echo "$FIREBASE_RESPONSE" | jq -r ".[\"${NODE_ID}\"].data_inicio_servidor")
+
+if [ "$DATA_INICIO" == "0" ] || [ "$DATA_INICIO" == "null" ] || [ -z "$DATA_INICIO" ]; then
+    echo -e "${YELLOW}[*] Primeiro uso detectado. Iniciando contagem...${NC}"
+    AGORA=$(date +%s%3N)
+    curl -s -X PATCH -d "{\"data_inicio_servidor\":$AGORA}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
+    echo -e "${GREEN}[+] Data de ativação registrada!${NC}"
+else
+    echo -e "${GREEN}[+] Contagem já iniciada.${NC}"
+fi
+
 # --- CAPTURA E REGISTRO AUTOMÁTICO DE HWID ---
 echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
 
-# Tenta pegar o HWID via ADB (com timeout de 3 segundos pra não travar)
+# Tenta pegar o HWID via ADB (com timeout de 3s pra não travar o script)
 CLIENT_HWID=$(timeout 3 adb shell settings get secure android_id 2>/dev/null | tr -d '\r\n')
 
-# Fallback 1: tenta ler de um arquivo local do sistema
+# Fallback: se falhar o ADB, gera um ID único
 if [ -z "$CLIENT_HWID" ] || [ "$CLIENT_HWID" == "null" ]; then
-    CLIENT_HWID=$(adb shell cat /data/local/tmp/android_id 2>/dev/null | tr -d '\r\n')
+    CLIENT_HWID="fallback_$(date +%s)"
 fi
 
-# Fallback 2: gera um ID baseado no timestamp (pra não ficar vazio no painel)
-if [ -z "$CLIENT_HWID" ] || [ "$CLIENT_HWID" == "null" ]; then
-    CLIENT_HWID="hwid_fallback_$(date +%s)"
-fi
-
-if [ -n "$CLIENT_HWID" ]; then
-    # O grep procura o nó exato que tem a client_key igual a digitada
-    NODE_ID=$(echo "$FIREBASE_RESPONSE" | grep -o '"[^"]*":{[^}]*"client_key":"'"$USER_KEY"'"' | head -n 1 | cut -d'"' -f2)
-
-    if [ -n "$NODE_ID" ]; then
-        curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
-        echo -e "${GREEN}[+] HWID registrado no banco!${NC}"
-    else
-        echo -e "${RED}[!] Nó da key não encontrado.${NC}"
-    fi
+if [ -n "$CLIENT_HWID" ] && [ -n "$NODE_ID" ]; then
+    curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
+    echo -e "${GREEN}[+] HWID registrado no banco!${NC}"
 else
-    echo -e "${RED}[!] Não foi possível ler o HWID. Prosseguindo sem registro.${NC}"
+    echo -e "${RED}[!] Erro ao salvar HWID.${NC}"
 fi
 sleep 2
 
