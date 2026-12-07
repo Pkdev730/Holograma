@@ -17,10 +17,10 @@ DATA_FALSA="202611211357.00"
 LOGCAT_PKG="com.dp.logcatapp"
 
 # --- CHECA DEPENDÊNCIAS ---
-for cmd in adb curl unzip find; do
+for cmd in adb curl unzip find jq; do
     if ! command -v $cmd &> /dev/null; then
         printf "\033c"
-        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip${NC}"
+        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip jq${NC}"
         exit 1
     fi
 done
@@ -51,13 +51,10 @@ echo -e "${BLACK}==========================================${NC}"
 echo -e "${BLACK}             VALIDAÇÃO DE LICENÇA         ${NC}"
 echo -e "${BLACK}==========================================${NC}\n"
 echo -n "Digite sua Key: "; read -r USER_KEY < /dev/tty
-
-# Limpa espaços em branco antes e depois da key (evita erro no grep)
-USER_KEY=$(echo "$USER_KEY" | xargs)
+USER_KEY=$(echo "$USER_KEY" | xargs) # Remove espaços invisíveis
 
 FIREBASE_RESPONSE=$(curl -s --max-time 5 "${FIREBASE_URL}/KeysUsers.json")
 
-# Verifica se o banco retornou erro (trancado)
 if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
     echo -e "${RED}[!] Erro ao conectar no servidor de licenças.${NC}"
     exit 1
@@ -70,6 +67,24 @@ if [ -z "$STATUS" ]; then
     exit 1
 fi
 echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
+sleep 1
+
+# --- CAPTURA E REGISTRO AUTOMÁTICO DE HWID ---
+echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
+CLIENT_HWID=$(adb shell settings get secure android_id 2>/dev/null | tr -d '\r\n')
+
+if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
+    NODE_ID=$(curl -s "${FIREBASE_URL}/KeysUsers.json" | jq -r "to_entries[] | select(.value.client_key == \"${USER_KEY}\") | .key" | head -n 1)
+
+    if [ -n "$NODE_ID" ] && [ "$NODE_ID" != "null" ]; then
+        curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
+        echo -e "${GREEN}[+] HWID registrado! Dispositivo vinculado.${NC}"
+    else
+        echo -e "${RED}[!] Falha ao localizar a key no banco.${NC}"
+    fi
+else
+    echo -e "${RED}[!] Não foi possível ler o HWID. O ADB tá ok?${NC}"
+fi
 sleep 2
 
 # --- MENU ---
@@ -91,7 +106,7 @@ while true; do
     echo -e "  [2] Remover Holograma"
     echo -e "${CYAN}└────────────────────────────────────────┘${NC}"
     echo -e "\n${RED}┌── ENCERRAR SESSÃO ──────────────────────┐${NC}"
-    echo -e "  [99] Bypass"
+    echo -e "  [99] Bypass (Limpar Tudo)"
     echo -e "${RED}└────────────────────────────────────────┘${NC}"
     echo -e "\n  [0] Sair"
     echo -n "  » Selecione: "
@@ -105,9 +120,7 @@ while true; do
             if [ "$CONFIRMA" == "s" ]; then
                 echo -e "${YELLOW}[*] Executando bypass...${NC}"
 
-                # Fecha o FF na força pra liberar arquivos
                 adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
-                
                 adb shell "pm clear $LOGCAT_PKG" >/dev/null 2>&1
                 adb shell "rm -f /data/data/com.termux/files/home/.bash_history" >/dev/null 2>&1
                 adb shell "rm -rf /data/data/com.termux/files/usr/tmp/" >/dev/null 2>&1
@@ -145,8 +158,6 @@ while true; do
             fi
 
             echo -e "\n${CYAN}[*] Injetando Holograma...${NC}"
-
-            # Fecha o jogo na força antes de injetar
             adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
 
             rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
@@ -166,9 +177,7 @@ while true; do
                 sleep 3; continue
             fi
 
-            # A faxina coringa: apaga tudo que é shader.* na pasta
             adb shell "rm -f ${FF_ASSETS_DIR}/gameassetbundles/shaders.*" >/dev/null 2>&1
-            
             adb push "$SRC_MOD/." "${FF_DATA_ROOT}/" > /dev/null 2>&1
 
             adb shell "find '${FF_ASSETS_DIR}/gameassetbundles' -exec touch -t ${DATA_FALSA} {} \; 2>/dev/null" >/dev/null 2>&1
@@ -183,8 +192,6 @@ while true; do
         2)
             echo -e "\n${CYAN}[*] Removendo bypass...${NC}"
             echo -e "${YELLOW}[!] Fechando o Free Fire...${NC}"
-            
-            # Força o fechamento (sem depender do cliente digitar 's')
             adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
 
             echo -e "\n${CYAN}[*] Removendo Holograma...${NC}"
@@ -201,9 +208,7 @@ while true; do
             SRC_RESTORE=$(find "${TMP_DIR}/content" -type d -name "com.dts.freefireth" -path "*REMOVER*" | head -n 1)
 
             if [ -n "$SRC_RESTORE" ]; then
-                # A mesma faxina coringa, antes de restaurar
                 adb shell "rm -f ${FF_ASSETS_DIR}/gameassetbundles/shaders.*" >/dev/null 2>&1
-
                 adb push "$SRC_RESTORE/." "${FF_DATA_ROOT}/" > /dev/null 2>&1
 
                 adb shell "find '${FF_ASSETS_DIR}/gameassetbundles' -exec touch -t ${DATA_FALSA} {} \; 2>/dev/null" >/dev/null 2>&1
