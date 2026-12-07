@@ -5,7 +5,7 @@ YELLOW='\033[1;33m'; PURPLE='\033[0;35m'; WHITE='\033[1;37m'; NC='\033[0m'
 BLACK='\033[1;30m'
 
 # --- CONFIGURAÇÕES ---
-FIREBASE_URL="https://external-android-61509-default-rtdb.firebaseio.com"
+FIREBASE_URL="https://external-serv-default-rtdb.firebaseio.com"
 FF_PACKAGE="com.dts.freefireth"
 FF_DATA_ROOT="/storage/emulated/0/Android/data/${FF_PACKAGE}"
 FF_ASSETS_DIR="${FF_DATA_ROOT}/files/contentcache/Optional/android"
@@ -30,7 +30,7 @@ echo -e "${BLACK}==========================================${NC}"
 echo -e "${BLACK}              REMOTE 3ENVOLV              ${NC}"
 echo -e "${BLACK}==========================================${NC}\n"
 
-# --- CONEXÃO ADB (PRIMEIRA COISA) ---
+# --- CONEXÃO ADB ---
 ADB_STATE=$(adb get-state 2>/dev/null | tr -d '\r\n')
 if [ "$ADB_STATE" != "device" ]; then
     echo -e "${WHITE}Etapa 1: Conexão com o Dispositivo${NC}"
@@ -45,39 +45,16 @@ if [ "$ADB_STATE" != "device" ]; then
     fi
 fi
 
-# --- LICENÇA (SEGUNDA COISA) ---
+# --- LICENÇA ---
 printf "\033c"
 echo -e "${BLACK}==========================================${NC}"
 echo -e "${BLACK}             VALIDAÇÃO DE LICENÇA         ${NC}"
 echo -e "${BLACK}==========================================${NC}\n"
 echo -n "Digite sua Key: "; read -r USER_KEY < /dev/tty
-
-FIREBASE_RESPONSE=$(curl -s --max-time 5 "${FIREBASE_URL}/KeysUsers.json")
+FIREBASE_RESPONSE=$(curl -s --max-time 5 "${FIREBASE_URL}/.json")
 STATUS=$(echo "$FIREBASE_RESPONSE" | grep -o "\"$USER_KEY\".*\"status\":\"ativada\"" | head -n 1)
-
-if [ -z "$STATUS" ]; then 
-    echo -e "${RED}[!] Key inválida ou expirada.${NC}"
-    exit 1
-fi
-
-# --- CAPTURA DE HWID E ENVIO PRO PAINEL (TERCEIRA COISA) ---
-echo -e "${YELLOW}[*] Coletando dados do dispositivo...${NC}"
-
-# Timeout de 3 segundos pra não travar caso o ADB esteja lento
-HWID=$(timeout 3 adb shell settings get secure android_id 2>/dev/null | tr -d '\r\n')
-[ -z "$HWID" ] && HWID="erro_adb_$(date +%s)"
-
-DEVICE_MODEL=$(timeout 3 adb shell getprop ro.product.model 2>/dev/null | tr -d '\r\n')
-[ -z "$DEVICE_MODEL" ] && DEVICE_MODEL="Android"
-
-# Atualiza o Firebase para o Painel Web ver o Device
-if [ -n "$HWID" ]; then
-    curl -s -X PATCH "${FIREBASE_URL}/KeysUsers/${USER_KEY}.json" \
-    -H "Content-Type: application/json" \
-    -d "{\"device\": \"$HWID\", \"dispositivos\": \"$HWID\", \"device_model\": \"$DEVICE_MODEL\"}" > /dev/null
-fi
-
-echo -e "${GREEN}[+] Acesso Autorizado! (Dispositivo Registrado)${NC}"
+if [ -z "$STATUS" ]; then echo -e "${RED}[!] Key inválida.${NC}"; exit 1; fi
+echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
 sleep 2
 
 # --- MENU ---
