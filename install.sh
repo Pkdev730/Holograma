@@ -148,15 +148,14 @@ while true; do
     printf "\033c"
     # Topo com os dados do cliente
     echo -e "${BLACK}==========================================${NC}"
+    echo -e "${BLACK}              REMOTE 3ENVOLV              ${NC}"
+    echo -e "${BLACK}==========================================${NC}"
     echo -e "${WHITE}${MODELO}${NC} | ${GREEN}Android ${ANDROID_VER}${NC}"
     echo -e "${BLACK}==========================================${NC}"
     echo -e "${GREEN}█${NC} ${GREEN}Dados Clientes${NC}"
     echo -e "${WHITE}KEY:${NC} ${GREEN}${USER_KEY}${NC}"
     echo -e "${WHITE}ID:${NC}  ${GREEN}${HWID_ATUAL}${NC}"
     echo -e "${WHITE}EXPIRA:${NC} ${GREEN}${TEMPO_STR}${NC}"
-    echo -e "${BLACK}==========================================${NC}\n"
-
-    echo -e "${BLACK}              REMOTE 3ENVOLV              ${NC}"
     echo -e "${BLACK}==========================================${NC}\n"
 
     status() {
