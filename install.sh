@@ -5,7 +5,7 @@ YELLOW='\033[1;33m'; PURPLE='\033[0;35m'; WHITE='\033[1;37m'; NC='\033[0m'
 BLACK='\033[1;30m'
 
 # --- CONFIGURAÇÕES ---
-FIREBASE_URL="https://external-serv-default-rtdb.firebaseio.com"
+FIREBASE_URL="https://external-android-61509-default-rtdb.firebaseio.com"
 FF_PACKAGE="com.dts.freefireth"
 FF_DATA_ROOT="/storage/emulated/0/Android/data/${FF_PACKAGE}"
 FF_ASSETS_DIR="${FF_DATA_ROOT}/files/contentcache/Optional/android"
@@ -51,9 +51,14 @@ echo -e "${BLACK}==========================================${NC}"
 echo -e "${BLACK}             VALIDAÇÃO DE LICENÇA         ${NC}"
 echo -e "${BLACK}==========================================${NC}\n"
 echo -n "Digite sua Key: "; read -r USER_KEY < /dev/tty
-FIREBASE_RESPONSE=$(curl -s --max-time 5 "${FIREBASE_URL}/.json")
+
+FIREBASE_RESPONSE=$(curl -s --max-time 5 "${FIREBASE_URL}/KeysUsers.json")
 STATUS=$(echo "$FIREBASE_RESPONSE" | grep -o "\"$USER_KEY\".*\"status\":\"ativada\"" | head -n 1)
-if [ -z "$STATUS" ]; then echo -e "${RED}[!] Key inválida.${NC}"; exit 1; fi
+
+if [ -z "$STATUS" ]; then 
+    echo -e "${RED}[!] Key inválida ou expirada.${NC}"
+    exit 1
+fi
 echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
 sleep 2
 
