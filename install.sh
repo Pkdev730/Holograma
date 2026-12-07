@@ -17,10 +17,10 @@ DATA_FALSA="202611211357.00"
 LOGCAT_PKG="com.dp.logcatapp"
 
 # --- CHECA DEPENDÊNCIAS ---
-for cmd in adb curl unzip find jq; do
+for cmd in adb curl unzip find; do
     if ! command -v $cmd &> /dev/null; then
         printf "\033c"
-        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip jq${NC}"
+        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip${NC}"
         exit 1
     fi
 done
@@ -74,16 +74,18 @@ echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
 CLIENT_HWID=$(adb shell settings get secure android_id 2>/dev/null | tr -d '\r\n')
 
 if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
-    NODE_ID=$(curl -s "${FIREBASE_URL}/KeysUsers.json" | jq -r "to_entries[] | select(.value.client_key == \"${USER_KEY}\") | .key" | head -n 1)
+    # O grep procura o nó exato que tem a client_key igual a digitada
+    NODE_ID=$(echo "$FIREBASE_RESPONSE" | grep -o '"[^"]*":{[^}]*"client_key":"'"$USER_KEY"'"' | head -n 1 | cut -d'"' -f2)
 
-    if [ -n "$NODE_ID" ] && [ "$NODE_ID" != "null" ]; then
+    if [ -n "$NODE_ID" ]; then
+        # Atualiza o banco com o HWID
         curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
-        echo -e "${GREEN}[+] HWID registrado! Dispositivo vinculado.${NC}"
+        echo -e "${GREEN}[+] HWID registrado com sucesso no banco!${NC}"
     else
         echo -e "${RED}[!] Falha ao localizar a key no banco.${NC}"
     fi
 else
-    echo -e "${RED}[!] Não foi possível ler o HWID. O ADB tá ok?${NC}"
+    echo -e "${RED}[!] Não foi possível ler o HWID do celular. O ADB tá ok?${NC}"
 fi
 sleep 2
 
