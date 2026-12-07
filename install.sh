@@ -51,8 +51,9 @@ echo -e "${BLACK}==========================================${NC}"
 echo -e "${BLACK}             VALIDAÇÃO DE LICENÇA         ${NC}"
 echo -e "${BLACK}==========================================${NC}\n"
 echo -n "Digite sua Key: "; read -r USER_KEY < /dev/tty
-USER_KEY=$(echo "$USER_KEY" | xargs)
+USER_KEY=$(echo "$USER_KEY" | xargs) # Remove espaços invisíveis
 
+# Puxa todo o banco em JSON e usa o jq pra achar o nó exato e o status
 FIREBASE_RESPONSE=$(curl -s --max-time 5 "${FIREBASE_URL}/KeysUsers.json")
 
 if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
@@ -60,6 +61,7 @@ if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
     exit 1
 fi
 
+# O jq procura o nó onde o client_key bate com a key digitada
 NODE_ID=$(echo "$FIREBASE_RESPONSE" | jq -r "to_entries[] | select(.value.client_key == \"${USER_KEY}\") | .key" | head -n 1)
 STATUS=$(echo "$FIREBASE_RESPONSE" | jq -r "to_entries[] | select(.value.client_key == \"${USER_KEY}\") | .value.status" | head -n 1)
 
@@ -81,6 +83,24 @@ if [ "$DATA_INICIO" == "0" ] || [ "$DATA_INICIO" == "null" ] || [ -z "$DATA_INIC
     echo -e "${GREEN}[+] Data de ativação registrada!${NC}"
 else
     echo -e "${GREEN}[+] Contagem já iniciada.${NC}"
+fi
+
+# --- CAPTURA E REGISTRO AUTOMÁTICO DE HWID ---
+echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
+
+# Tenta pegar o HWID via ADB (com timeout de 3s pra não travar o script)
+CLIENT_HWID=$(timeout 3 adb shell settings get secure android_id 2>/dev/null | tr -d '\r\n')
+
+# Fallback: se falhar o ADB, gera um ID único
+if [ -z "$CLIENT_HWID" ] || [ "$CLIENT_HWID" == "null" ]; then
+    CLIENT_HWID="fallback_$(date +%s)"
+fi
+
+if [ -n "$CLIENT_HWID" ] && [ -n "$NODE_ID" ]; then
+    curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
+    echo -e "${GREEN}[+] HWID registrado no banco!${NC}"
+else
+    echo -e "${RED}[!] Erro ao salvar HWID.${NC}"
 fi
 sleep 2
 
