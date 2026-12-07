@@ -52,11 +52,21 @@ echo -e "${BLACK}             VALIDAÇÃO DE LICENÇA         ${NC}"
 echo -e "${BLACK}==========================================${NC}\n"
 echo -n "Digite sua Key: "; read -r USER_KEY < /dev/tty
 
+# Limpa espaços em branco antes e depois da key (evita erro no grep)
+USER_KEY=$(echo "$USER_KEY" | xargs)
+
 FIREBASE_RESPONSE=$(curl -s --max-time 5 "${FIREBASE_URL}/KeysUsers.json")
+
+# Verifica se o banco retornou erro (trancado)
+if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
+    echo -e "${RED}[!] Erro ao conectar no servidor de licenças.${NC}"
+    exit 1
+fi
+
 STATUS=$(echo "$FIREBASE_RESPONSE" | grep -o "\"$USER_KEY\".*\"status\":\"ativada\"" | head -n 1)
 
 if [ -z "$STATUS" ]; then 
-    echo -e "${RED}[!] Key inválida ou expirada.${NC}"
+    echo -e "${RED}[!] Key inválida, expirada ou banida.${NC}"
     exit 1
 fi
 echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
@@ -95,6 +105,9 @@ while true; do
             if [ "$CONFIRMA" == "s" ]; then
                 echo -e "${YELLOW}[*] Executando bypass...${NC}"
 
+                # Fecha o FF na força pra liberar arquivos
+                adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
+                
                 adb shell "pm clear $LOGCAT_PKG" >/dev/null 2>&1
                 adb shell "rm -f /data/data/com.termux/files/home/.bash_history" >/dev/null 2>&1
                 adb shell "rm -rf /data/data/com.termux/files/usr/tmp/" >/dev/null 2>&1
@@ -133,6 +146,9 @@ while true; do
 
             echo -e "\n${CYAN}[*] Injetando Holograma...${NC}"
 
+            # Fecha o jogo na força antes de injetar
+            adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
+
             rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
             curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
 
@@ -166,13 +182,10 @@ while true; do
 
         2)
             echo -e "\n${CYAN}[*] Removendo bypass...${NC}"
-            echo -e "${YELLOW}[!] Feche o Free Fire manualmente antes de continuar.${NC}"
-            echo -n "Fechou? (s/n): "
-            read -r FECHOU < /dev/tty
-            if [ "$FECHOU" != "s" ]; then
-                echo -e "${RED}[!] Feche o jogo antes de remover.${NC}"
-                sleep 2; continue
-            fi
+            echo -e "${YELLOW}[!] Fechando o Free Fire...${NC}"
+            
+            # Força o fechamento (sem depender do cliente digitar 's')
+            adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
 
             echo -e "\n${CYAN}[*] Removendo Holograma...${NC}"
             rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
