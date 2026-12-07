@@ -17,11 +17,15 @@ DATA_FALSA="202611211357.00"
 LOGCAT_PKG="com.dp.logcatapp"
 
 # --- CHECA DEPENDÊNCIAS ---
-for cmd in adb curl unzip find; do
+for cmd in adb curl unzip find jq; do
     if ! command -v $cmd &> /dev/null; then
         printf "\033c"
-        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip${NC}"
-        exit 1
+        echo -e "${RED}[!] Falta: $cmd. Instalando...${NC}"
+        pkg install $cmd -y >/dev/null 2>&1
+        if ! command -v $cmd &> /dev/null; then
+            echo -e "${RED}[!] Falha ao instalar $cmd. Rode: pkg install $cmd${NC}"
+            exit 1
+        fi
     fi
 done
 
@@ -67,8 +71,9 @@ if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
     exit 1
 fi
 
-NODE_ID=$(echo "$FIREBASE_RESPONSE" | grep -o '"[^"]*":{[^}]*"client_key":"'"$USER_KEY"'"' | head -n 1 | cut -d'"' -f2)
-STATUS=$(echo "$FIREBASE_RESPONSE" | grep -A 10 "\"$USER_KEY\"" | grep -o '"status":"[^"]*"' | head -n 1 | cut -d'"' -f4)
+# Usa jq pra pegar o NODE_ID e o STATUS (à prova de falhas)
+NODE_ID=$(echo "$FIREBASE_RESPONSE" | jq -r --arg k "$USER_KEY" 'to_entries[] | select(.value.client_key == $k) | .key' | head -n 1)
+STATUS=$(echo "$FIREBASE_RESPONSE" | jq -r --arg k "$USER_KEY" 'to_entries[] | select(.value.client_key == $k) | .value.status' | head -n 1)
 
 if [ -z "$NODE_ID" ] || [ "$STATUS" != "ativada" ]; then
     echo -e "${RED}[!] Key inválida, expirada ou banida.${NC}"
