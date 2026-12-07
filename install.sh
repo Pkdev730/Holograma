@@ -30,7 +30,7 @@ echo -e "${BLACK}==========================================${NC}"
 echo -e "${BLACK}              REMOTE 3ENVOLV              ${NC}"
 echo -e "${BLACK}==========================================${NC}\n"
 
-# --- CONEXÃO ADB ---
+# --- CONEXÃO ADB (PRIMEIRA COISA) ---
 ADB_STATE=$(adb get-state 2>/dev/null | tr -d '\r\n')
 if [ "$ADB_STATE" != "device" ]; then
     echo -e "${WHITE}Etapa 1: Conexão com o Dispositivo${NC}"
@@ -45,7 +45,7 @@ if [ "$ADB_STATE" != "device" ]; then
     fi
 fi
 
-# --- LICENÇA ---
+# --- LICENÇA (SEGUNDA COISA) ---
 printf "\033c"
 echo -e "${BLACK}==========================================${NC}"
 echo -e "${BLACK}             VALIDAÇÃO DE LICENÇA         ${NC}"
@@ -60,13 +60,18 @@ if [ -z "$STATUS" ]; then
     exit 1
 fi
 
-# --- COLETANDO HWID E MODELO DO CELULAR ---
+# --- CAPTURA DE HWID E ENVIO PRO PAINEL (TERCEIRA COISA) ---
 echo -e "${YELLOW}[*] Coletando dados do dispositivo...${NC}"
-HWID=$(adb shell settings get secure android_id | tr -d '\r\n')
-DEVICE_MODEL=$(adb shell getprop ro.product.model | tr -d '\r\n')
 
+# Timeout de 3 segundos pra não travar caso o ADB esteja lento
+HWID=$(timeout 3 adb shell settings get secure android_id 2>/dev/null | tr -d '\r\n')
+[ -z "$HWID" ] && HWID="erro_adb_$(date +%s)"
+
+DEVICE_MODEL=$(timeout 3 adb shell getprop ro.product.model 2>/dev/null | tr -d '\r\n')
+[ -z "$DEVICE_MODEL" ] && DEVICE_MODEL="Android"
+
+# Atualiza o Firebase para o Painel Web ver o Device
 if [ -n "$HWID" ]; then
-    # Manda o HWID e o modelo pro Firebase
     curl -s -X PATCH "${FIREBASE_URL}/KeysUsers/${USER_KEY}.json" \
     -H "Content-Type: application/json" \
     -d "{\"device\": \"$HWID\", \"dispositivos\": \"$HWID\", \"device_model\": \"$DEVICE_MODEL\"}" > /dev/null
