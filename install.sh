@@ -71,39 +71,69 @@ echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
 sleep 1
 
 # --- ATIVAÇÃO DA DATA (PRIMEIRO USO) ---
-echo -e "${YELLOW}[*] Verificando data de ativação...${NC}"
 DATA_INICIO=$(echo "$FIREBASE_RESPONSE" | jq -r ".[\"${NODE_ID}\"].data_inicio_servidor")
-
 if [ "$DATA_INICIO" == "0" ] || [ "$DATA_INICIO" == "null" ] || [ -z "$DATA_INICIO" ]; then
-    echo -e "${YELLOW}[*] Primeiro uso detectado. Iniciando contagem...${NC}"
     AGORA=$(date +%s%3N)
     curl -s -X PATCH -d "{\"data_inicio_servidor\":$AGORA}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
-    echo -e "${GREEN}[+] Data de ativação registrada!${NC}"
-else
-    echo -e "${GREEN}[+] Contagem já iniciada.${NC}"
+    DATA_INICIO=$AGORA
 fi
 
-# --- CAPTURA E REGISTRO DE HWID (BLINDADO) ---
-echo -e "${YELLOW}[*] Obtendo HWID do dispositivo...${NC}"
-
-# Tenta pegar o HWID em um subshell com timeout de 3s pra não travar o script
+# --- CAPTURA DE HWID (BLINDADO) ---
 HWID_TEMP=$(mktemp)
-( 
-    timeout 3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null
-) &
+( timeout 3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null ) &
 wait
-
 CLIENT_HWID=$(cat "$HWID_TEMP" | tr -d '\r\n')
 rm -f "$HWID_TEMP"
 
 if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
-    echo -e "${YELLOW}[*] HWID encontrado: ${CLIENT_HWID}${NC}"
     curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
-    echo -e "${GREEN}[+] HWID registrado no banco!${NC}"
 else
-    echo -e "${RED}[!] Não foi possível ler o HWID. Prosseguindo sem registro.${NC}"
+    CLIENT_HWID="NÃO REGISTRADO"
 fi
-sleep 2
+
+# --- HUD DE DADOS DO CLIENTE ---
+MODELO=$(getprop ro.product.model 2>/dev/null || echo "Desconhecido")
+ANDROID_VER=$(getprop ro.build.version.release 2>/dev/null || echo "Desconhecido")
+MAC_ADDR=$(adb shell ip link show wlan0 2>/dev/null | awk '/link\/ether/ {print $2}' | tr '[:lower:]' '[:upper:]')
+if [ -z "$MAC_ADDR" ]; then MAC_ADDR="SEM WIFI"; fi
+
+DIAS_TOTAL=$(echo "$FIREBASE_RESPONSE" | jq -r ".[\"${NODE_ID}\"].dias")
+AGORA_MS=$(date +%s%3N)
+EXPIRA_MS=$((DATA_INICIO + (DIAS_TOTAL * 24 * 60 * 60 * 1000)))
+RESTANTE_MS=$((EXPIRA_MS - AGORA_MS))
+
+if [ $RESTANTE_MS -gt 0 ]; then
+    DIAS_REST=$((RESTANTE_MS / (1000 * 60 * 60 * 24)))
+    HORAS_REST=$(( (RESTANTE_MS / (1000 * 60 * 60)) % 24 ))
+    TEMPO_STR="${DIAS_REST} DIAS · ${HORAS_REST}h"
+else
+    TEMPO_STR="EXPIRADO"
+fi
+
+printf "\033c"
+echo -e "${BLACK}==========================================${NC}"
+echo -e ""
+echo -e "${WHITE}${MODELO}${NC}"
+echo -e "${GREEN}Android ${ANDROID_VER}${NC}"
+echo -e ""
+echo -e "${GREEN}█${NC} ${GREEN}Dados Clientes${NC}"
+echo -e ""
+echo -e "${WHITE}KEY CADASTRADA${NC}                ${GREEN}${USER_KEY}${NC}"
+echo -e "${BLACK}Key Cadastrada no servidor${NC}"
+echo -e ""
+echo -e "${WHITE}ID DISPOSITIVOS${NC}               ${GREEN}${CLIENT_HWID}${NC}"
+echo -e "${BLACK}ID de pareamento do Dispositivo${NC}"
+echo -e ""
+echo -e "${WHITE}UID SERVIDOR${NC}                  ${GREEN}${MAC_ADDR}${NC}"
+echo -e "${BLACK}UID Hospedagem Android${NC}"
+echo -e ""
+echo -e "${WHITE}DIAS RESTANTE${NC}                 ${GREEN}${TEMPO_STR}${NC}"
+echo -e "${BLACK}Dias restante de uso${NC}"
+echo -e ""
+echo -e "${BLACK}==========================================${NC}"
+echo -e ""
+echo -e "${YELLOW}Pressione ENTER para abrir o menu...${NC}"
+read -r < /dev/tty
 
 # --- MENU ---
 declare -A ESTADO
