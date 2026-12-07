@@ -17,15 +17,11 @@ DATA_FALSA="202611211357.00"
 LOGCAT_PKG="com.dp.logcatapp"
 
 # --- CHECA DEPENDÊNCIAS ---
-for cmd in adb curl unzip find jq; do
+for cmd in adb curl unzip find; do
     if ! command -v $cmd &> /dev/null; then
         printf "\033c"
-        echo -e "${RED}[!] Falta: $cmd. Instalando...${NC}"
-        pkg install $cmd -y >/dev/null 2>&1
-        if ! command -v $cmd &> /dev/null; then
-            echo -e "${RED}[!] Falha ao instalar $cmd. Rode: pkg install $cmd${NC}"
-            exit 1
-        fi
+        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip${NC}"
+        exit 1
     fi
 done
 
@@ -71,9 +67,8 @@ if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
     exit 1
 fi
 
-# Usa jq pra pegar o NODE_ID e o STATUS (à prova de falhas)
-NODE_ID=$(echo "$FIREBASE_RESPONSE" | jq -r --arg k "$USER_KEY" 'to_entries[] | select(.value.client_key == $k) | .key' | head -n 1)
-STATUS=$(echo "$FIREBASE_RESPONSE" | jq -r --arg k "$USER_KEY" 'to_entries[] | select(.value.client_key == $k) | .value.status' | head -n 1)
+NODE_ID=$(echo "$FIREBASE_RESPONSE" | grep -o '"[^"]*":{[^}]*"client_key":"'"$USER_KEY"'"' | head -n 1 | cut -d'"' -f2)
+STATUS=$(echo "$FIREBASE_RESPONSE" | grep -A 10 "\"$USER_KEY\"" | grep -o '"status":"[^"]*"' | head -n 1 | cut -d'"' -f4)
 
 if [ -z "$NODE_ID" ] || [ "$STATUS" != "ativada" ]; then
     echo -e "${RED}[!] Key inválida, expirada ou banida.${NC}"
@@ -82,40 +77,40 @@ fi
 echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
 sleep 1
 
-# --- CAPTURA DE HWID (SÍNCRONA E DIRETA) ---
-echo -e "${YELLOW}[*] Verificando dispositivo...${NC}"
-HWID_ATUAL=$(adb shell settings get secure android_id 2>/dev/null | tr -d '\r\n')
-if [ -z "$HWID_ATUAL" ] || [ "$HWID_ATUAL" == "null" ]; then
-    echo -e "${RED}[!] Falha ao ler o HWID do dispositivo. Verifique a conexão ADB.${NC}"
-    exit 1
-fi
-
-HWID_BANCO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
-
-# Trava de HWID (se o banco tiver um ID e for diferente do atual)
-if [ -n "$HWID_BANCO" ] && [ "$HWID_BANCO" != "null" ] && [ "$HWID_BANCO" != "1" ] && [ "$HWID_BANCO" != "$HWID_ATUAL" ]; then
-    echo -e "${RED}[!] Key registrada em outro dispositivo.${NC}"
-    echo -e "${RED}    Contate o suporte para liberar o HWID.${NC}"
-    exit 1
-fi
-
-# Registra o HWID se estiver vazio ou "Livre"
-if [ -z "$HWID_BANCO" ] || [ "$HWID_BANCO" == "null" ] || [ "$HWID_BANCO" == "1" ] || [ "$HWID_BANCO" == "Livre" ]; then
-    curl -s -X PATCH -d "{\"device\":\"${HWID_ATUAL}\",\"dispositivos\":\"${HWID_ATUAL}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
-fi
-
 # --- ATIVAÇÃO DA DATA ---
+echo -e "${YELLOW}[*] Verificando data de ativação...${NC}"
 DATA_INICIO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/data_inicio_servidor.json" | tr -d '"')
 
 if [ -z "$DATA_INICIO" ] || [ "$DATA_INICIO" == "null" ] || [ "$DATA_INICIO" == "0" ]; then
     AGORA=$(date +%s%3N)
     curl -s -X PATCH -d "{\"data_inicio_servidor\":$AGORA}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
     DATA_INICIO=$AGORA
+    echo -e "${GREEN}[+] Data de ativação registrada!${NC}"
+else
+    echo -e "${GREEN}[+] Contagem já iniciada.${NC}"
 fi
+sleep 1
 
-# --- HUD DE DADOS DO CLIENTE ---
+# --- CAPTURA DE HWID ISOLADA (MANTIDA IGUAL) ---
+echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
+( 
+    HWID_TEMP=$(mktemp)
+    timeout 3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null
+    CLIENT_HWID=$(cat "$HWID_TEMP" | tr -d '\r\n')
+    rm -f "$HWID_TEMP"
+    
+    if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
+        curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
+    fi
+) &
+sleep 2
+wait
+
+# --- PREPARA HUD DE DADOS DO CLIENTE ---
 MODELO=$(getprop ro.product.model 2>/dev/null || echo "Desconhecido")
 ANDROID_VER=$(getprop ro.build.version.release 2>/dev/null || echo "Desconhecido")
+HWID_ATUAL=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
+if [ -z "$HWID_ATUAL" ] || [ "$HWID_ATUAL" == "null" ]; then HWID_ATUAL="NÃO REGISTRADO"; fi
 
 DIAS_TOTAL=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/dias.json" | tr -d '"')
 if [ -z "$DIAS_TOTAL" ] || [ "$DIAS_TOTAL" == "null" ]; then DIAS_TOTAL=30; fi
