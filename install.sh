@@ -60,23 +60,35 @@ if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
     exit 1
 fi
 
-# Acha o nó e o status da key usando grep
-NODE_ID=$(echo "$FIREBASE_RESPONSE" | grep -o '"[^"]*":{[^}]*"client_key":"'"$USER_KEY"'"' | head -n 1 | cut -d'"' -f2)
-STATUS=$(echo "$FIREBASE_RESPONSE" | grep -A 10 "\"$USER_KEY\"" | grep -o '"status":"[^"]*"' | head -n 1 | cut -d'"' -f4)
+# Salva o JSON num arquivo temporário pra extrair os dados com segurança
+TMP_JSON=$(mktemp)
+echo "$FIREBASE_RESPONSE" > "$TMP_JSON"
 
-if [ -z "$NODE_ID" ] || [ "$STATUS" != "ativada" ]; then
-    echo -e "${RED}[!] Key inválida, expirada ou banida.${NC}"
+# Encontra o NODE_ID do cliente (usando sed puro)
+NODE_ID=$(grep -o "\"[^\"]*\":{[^}]*\"client_key\":\"$USER_KEY\"" "$TMP_JSON" | head -n 1 | cut -d'"' -f2)
+
+if [ -z "$NODE_ID" ]; then
+    echo -e "${RED}[!] Key inválida ou não encontrada.${NC}"
+    rm -f "$TMP_JSON"
     exit 1
 fi
+
+# Validação do Status
+STATUS=$(grep -A 20 "\"client_key\":\"$USER_KEY\"" "$TMP_JSON" | grep -o '"status":"[^"]*"' | head -n 1 | cut -d'"' -f4)
+if [ "$STATUS" != "ativada" ]; then
+    echo -e "${RED}[!] Key desativada ou expirada.${NC}"
+    rm -f "$TMP_JSON"
+    exit 1
+fi
+
 echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
 sleep 1
 
-# --- ATIVAÇÃO DA DATA (BLINDADA) ---
+# --- ATIVAÇÃO DA DATA (SED) ---
 echo -e "${YELLOW}[*] Verificando data de ativação...${NC}"
+DATA_INICIO=$(grep -A 20 "\"client_key\":\"$USER_KEY\"" "$TMP_JSON" | grep -o '"data_inicio_servidor":[0-9]*' | head -n 1 | cut -d':' -f2)
 
-DATA_INICIO=$(echo "$FIREBASE_RESPONSE" | grep -o '"data_inicio_servidor":[0-9]*' | head -n 1 | cut -d':' -f2)
-
-if [ -z "$DATA_INICIO" ] || [ "$DATA_INICIO" == "0" ] || [ "$DATA_INICIO" == "null" ]; then
+if [ -z "$DATA_INICIO" ] || [ "$DATA_INICIO" == "0" ]; then
     echo -e "${YELLOW}[*] Primeiro uso detectado. Iniciando contagem...${NC}"
     AGORA=$(date +%s%3N)
     curl -s -X PATCH -d "{\"data_inicio_servidor\":$AGORA}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
@@ -107,8 +119,10 @@ ANDROID_VER=$(getprop ro.build.version.release 2>/dev/null || echo "Desconhecido
 MAC_ADDR=$(adb shell ip link show wlan0 2>/dev/null | awk '/link\/ether/ {print $2}' | tr '[:lower:]' '[:upper:]')
 if [ -z "$MAC_ADDR" ]; then MAC_ADDR="SEM WIFI"; fi
 
-DIAS_TOTAL=$(echo "$FIREBASE_RESPONSE" | grep -o '"dias":"[0-9]*"' | head -n 1 | cut -d'"' -f4)
+DIAS_TOTAL=$(grep -A 20 "\"client_key\":\"$USER_KEY\"" "$TMP_JSON" | grep -o '"dias":"[0-9]*"' | head -n 1 | cut -d'"' -f4)
 if [ -z "$DIAS_TOTAL" ]; then DIAS_TOTAL=30; fi
+
+rm -f "$TMP_JSON"
 
 AGORA_MS=$(date +%s%3N)
 EXPIRA_MS=$((DATA_INICIO + (DIAS_TOTAL * 24 * 60 * 60 * 1000)))
