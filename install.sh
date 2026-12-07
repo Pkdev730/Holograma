@@ -77,11 +77,11 @@ fi
 echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
 sleep 1
 
-# --- CAPTURA DE HWID ---
+# --- CAPTURA DE HWID (SÍNCRONA E DIRETA) ---
 echo -e "${YELLOW}[*] Verificando dispositivo...${NC}"
 HWID_ATUAL=$(adb shell settings get secure android_id 2>/dev/null | tr -d '\r\n')
 if [ -z "$HWID_ATUAL" ] || [ "$HWID_ATUAL" == "null" ]; then
-    echo -e "${RED}[!] Falha ao ler o HWID do dispositivo.${NC}"
+    echo -e "${RED}[!] Falha ao ler o HWID do dispositivo. Verifique a conexão ADB.${NC}"
     exit 1
 fi
 
@@ -94,8 +94,8 @@ if [ -n "$HWID_BANCO" ] && [ "$HWID_BANCO" != "null" ] && [ "$HWID_BANCO" != "1"
     exit 1
 fi
 
-# Registra o HWID se estiver vazio
-if [ -z "$HWID_BANCO" ] || [ "$HWID_BANCO" == "null" ] || [ "$HWID_BANCO" == "1" ]; then
+# Registra o HWID se estiver vazio ou "Livre"
+if [ -z "$HWID_BANCO" ] || [ "$HWID_BANCO" == "null" ] || [ "$HWID_BANCO" == "1" ] || [ "$HWID_BANCO" == "Livre" ]; then
     curl -s -X PATCH -d "{\"device\":\"${HWID_ATUAL}\",\"dispositivos\":\"${HWID_ATUAL}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
 fi
 
