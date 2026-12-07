@@ -30,6 +30,13 @@ echo -e "${BLACK}==========================================${NC}"
 echo -e "${BLACK}              REMOTE 3ENVOLV              ${NC}"
 echo -e "${BLACK}==========================================${NC}\n"
 
+# --- CHECA MANUTENÇÃO GLOBAL ---
+MAINTENANCE=$(curl -s "${FIREBASE_URL}/config/maintenance.json" | tr -d '"')
+if [ "$MAINTENANCE" == "true" ]; then
+    echo -e "${RED}[!] SISTEMA EM MANUTENÇÃO. TENTE NOVAMENTE MAIS TARDE.${NC}"
+    exit 1
+fi
+
 # --- CONEXÃO ADB ---
 ADB_STATE=$(adb get-state 2>/dev/null | tr -d '\r\n')
 if [ "$ADB_STATE" != "device" ]; then
@@ -70,40 +77,40 @@ fi
 echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
 sleep 1
 
+# --- CAPTURA DE HWID (SÍNCRONA E DIRETA) ---
+echo -e "${YELLOW}[*] Verificando dispositivo...${NC}"
+HWID_ATUAL=$(adb shell settings get secure android_id 2>/dev/null | tr -d '\r\n')
+if [ -z "$HWID_ATUAL" ] || [ "$HWID_ATUAL" == "null" ]; then
+    echo -e "${RED}[!] Falha ao ler o HWID do dispositivo. Verifique a conexão ADB.${NC}"
+    exit 1
+fi
+
+HWID_BANCO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
+
+# Trava de HWID (se o banco tiver um ID e for diferente do atual)
+if [ -n "$HWID_BANCO" ] && [ "$HWID_BANCO" != "null" ] && [ "$HWID_BANCO" != "1" ] && [ "$HWID_BANCO" != "$HWID_ATUAL" ]; then
+    echo -e "${RED}[!] Key registrada em outro dispositivo.${NC}"
+    echo -e "${RED}    Contate o suporte para liberar o HWID.${NC}"
+    exit 1
+fi
+
+# Registra o HWID se estiver vazio ou "Livre"
+if [ -z "$HWID_BANCO" ] || [ "$HWID_BANCO" == "null" ] || [ "$HWID_BANCO" == "1" ] || [ "$HWID_BANCO" == "Livre" ]; then
+    curl -s -X PATCH -d "{\"device\":\"${HWID_ATUAL}\",\"dispositivos\":\"${HWID_ATUAL}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
+fi
+
 # --- ATIVAÇÃO DA DATA ---
-echo -e "${YELLOW}[*] Verificando data de ativação...${NC}"
 DATA_INICIO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/data_inicio_servidor.json" | tr -d '"')
 
 if [ -z "$DATA_INICIO" ] || [ "$DATA_INICIO" == "null" ] || [ "$DATA_INICIO" == "0" ]; then
     AGORA=$(date +%s%3N)
     curl -s -X PATCH -d "{\"data_inicio_servidor\":$AGORA}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
     DATA_INICIO=$AGORA
-    echo -e "${GREEN}[+] Data de ativação registrada!${NC}"
-else
-    echo -e "${GREEN}[+] Contagem já iniciada.${NC}"
 fi
-sleep 1
 
-# --- CAPTURA DE HWID ISOLADA ---
-echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
-( 
-    HWID_TEMP=$(mktemp)
-    timeout 3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null
-    CLIENT_HWID=$(cat "$HWID_TEMP" | tr -d '\r\n')
-    rm -f "$HWID_TEMP"
-    
-    if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
-        curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
-    fi
-) &
-sleep 2
-wait
-
-# --- PREPARA HUD DE DADOS DO CLIENTE ---
+# --- HUD DE DADOS DO CLIENTE ---
 MODELO=$(getprop ro.product.model 2>/dev/null || echo "Desconhecido")
 ANDROID_VER=$(getprop ro.build.version.release 2>/dev/null || echo "Desconhecido")
-HWID_ATUAL=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
-if [ -z "$HWID_ATUAL" ] || [ "$HWID_ATUAL" == "null" ]; then HWID_ATUAL="NÃO REGISTRADO"; fi
 
 DIAS_TOTAL=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/dias.json" | tr -d '"')
 if [ -z "$DIAS_TOTAL" ] || [ "$DIAS_TOTAL" == "null" ]; then DIAS_TOTAL=30; fi
