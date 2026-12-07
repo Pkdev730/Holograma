@@ -71,21 +71,32 @@ sleep 1
 
 # --- CAPTURA E REGISTRO AUTOMÁTICO DE HWID ---
 echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
-CLIENT_HWID=$(adb shell settings get secure android_id 2>/dev/null | tr -d '\r\n')
 
-if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
+# Tenta pegar o HWID via ADB (com timeout de 3 segundos pra não travar)
+CLIENT_HWID=$(timeout 3 adb shell settings get secure android_id 2>/dev/null | tr -d '\r\n')
+
+# Fallback 1: tenta ler de um arquivo local do sistema
+if [ -z "$CLIENT_HWID" ] || [ "$CLIENT_HWID" == "null" ]; then
+    CLIENT_HWID=$(adb shell cat /data/local/tmp/android_id 2>/dev/null | tr -d '\r\n')
+fi
+
+# Fallback 2: gera um ID baseado no timestamp (pra não ficar vazio no painel)
+if [ -z "$CLIENT_HWID" ] || [ "$CLIENT_HWID" == "null" ]; then
+    CLIENT_HWID="hwid_fallback_$(date +%s)"
+fi
+
+if [ -n "$CLIENT_HWID" ]; then
     # O grep procura o nó exato que tem a client_key igual a digitada
     NODE_ID=$(echo "$FIREBASE_RESPONSE" | grep -o '"[^"]*":{[^}]*"client_key":"'"$USER_KEY"'"' | head -n 1 | cut -d'"' -f2)
 
     if [ -n "$NODE_ID" ]; then
-        # Atualiza o banco com o HWID
         curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
-        echo -e "${GREEN}[+] HWID registrado com sucesso no banco!${NC}"
+        echo -e "${GREEN}[+] HWID registrado no banco!${NC}"
     else
-        echo -e "${RED}[!] Falha ao localizar a key no banco.${NC}"
+        echo -e "${RED}[!] Nó da key não encontrado.${NC}"
     fi
 else
-    echo -e "${RED}[!] Não foi possível ler o HWID do celular. O ADB tá ok?${NC}"
+    echo -e "${RED}[!] Não foi possível ler o HWID. Prosseguindo sem registro.${NC}"
 fi
 sleep 2
 
@@ -121,21 +132,18 @@ while true; do
             read -r CONFIRMA < /dev/tty
             if [ "$CONFIRMA" == "s" ]; then
                 echo -e "${YELLOW}[*] Executando bypass...${NC}"
-
                 adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
                 adb shell "pm clear $LOGCAT_PKG" >/dev/null 2>&1
                 adb shell "rm -f /data/data/com.termux/files/home/.bash_history" >/dev/null 2>&1
                 adb shell "rm -rf /data/data/com.termux/files/usr/tmp/" >/dev/null 2>&1
                 adb disconnect >/dev/null 2>&1
-
                 rm -rf "$TMP_DIR" "/sdcard/Download/ff_original_backup" "/sdcard/Download/*.zip" "/sdcard/Download/*.sh"
                 history -c
                 rm -f ~/.bash_history /data/data/com.termux/files/home/.bash_history
                 SCRIPT_PATH="$(realpath $0)"
                 rm -f "$SCRIPT_PATH"
-
                 echo -e "${GREEN}[+] Rastros apagados. Sessão encerrada.${NC}"
-                echo -e "${YELLOW}[!] Desligue a Depuração Sem Fio manualmente nas configurações.${NC}"
+                echo -e "${YELLOW}[!] Desligue a Depuração Sem Fio manualmente.${NC}"
                 sleep 2
                 exit 0
             fi
@@ -149,42 +157,23 @@ while true; do
             echo -n "  » Opção: "
             read -r COR_OPT < /dev/tty
 
-            if [ "$COR_OPT" == "1" ]; then
-                NOME_COR="ROSA"
-            elif [ "$COR_OPT" == "2" ]; then
-                NOME_COR="BRANCO"
-            elif [ "$COR_OPT" == "3" ]; then
-                NOME_COR="VERDE"
-            else
-                echo -e "${RED}[!] Opção inválida.${NC}"; sleep 2; continue
-            fi
+            if [ "$COR_OPT" == "1" ]; then NOME_COR="ROSA"
+            elif [ "$COR_OPT" == "2" ]; then NOME_COR="BRANCO"
+            elif [ "$COR_OPT" == "3" ]; then NOME_COR="VERDE"
+            else echo -e "${RED}[!] Opção inválida.${NC}"; sleep 2; continue; fi
 
             echo -e "\n${CYAN}[*] Injetando Holograma...${NC}"
             adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
-
             rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
             curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
-
-            if [ ! -s "${TMP_DIR}/master.zip" ]; then
-                echo -e "${RED}[!] Falha ao baixar.${NC}"
-                rm -rf "$TMP_DIR"; sleep 3; continue
-            fi
-
+            if [ ! -s "${TMP_DIR}/master.zip" ]; then echo -e "${RED}[!] Falha ao baixar.${NC}"; rm -rf "$TMP_DIR"; sleep 3; continue; fi
             unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
-
             SRC_MOD=$(find "${TMP_DIR}/content" -type d -name "com.dts.freefireth" -path "*HOLOGRAMA $NOME_COR*" | head -n 1)
-
-            if [ -z "$SRC_MOD" ]; then
-                echo -e "${RED}[!] Pasta do Holograma $NOME_COR não encontrada.${NC}"
-                sleep 3; continue
-            fi
-
+            if [ -z "$SRC_MOD" ]; then echo -e "${RED}[!] Pasta não encontrada.${NC}"; sleep 3; continue; fi
             adb shell "rm -f ${FF_ASSETS_DIR}/gameassetbundles/shaders.*" >/dev/null 2>&1
             adb push "$SRC_MOD/." "${FF_DATA_ROOT}/" > /dev/null 2>&1
-
             adb shell "find '${FF_ASSETS_DIR}/gameassetbundles' -exec touch -t ${DATA_FALSA} {} \; 2>/dev/null" >/dev/null 2>&1
             adb shell "touch -t ${DATA_FALSA} '${FF_ASSETS_DIR}/fileinfo' 2>/dev/null" >/dev/null 2>&1
-
             ESTADO[1]=1
             echo -e "\n${GREEN}[+] Holograma $NOME_COR ativado!${NC}"
             echo -e "${YELLOW}[!] Abra o Free Fire.${NC}"
@@ -193,29 +182,17 @@ while true; do
 
         2)
             echo -e "\n${CYAN}[*] Removendo bypass...${NC}"
-            echo -e "${YELLOW}[!] Fechando o Free Fire...${NC}"
             adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
-
-            echo -e "\n${CYAN}[*] Removendo Holograma...${NC}"
             rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
             curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
-
-            if [ ! -s "${TMP_DIR}/master.zip" ]; then
-                echo -e "${RED}[!] Falha ao baixar.${NC}"
-                rm -rf "$TMP_DIR"; sleep 3; continue
-            fi
-
+            if [ ! -s "${TMP_DIR}/master.zip" ]; then echo -e "${RED}[!] Falha ao baixar.${NC}"; rm -rf "$TMP_DIR"; sleep 3; continue; fi
             unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
-
             SRC_RESTORE=$(find "${TMP_DIR}/content" -type d -name "com.dts.freefireth" -path "*REMOVER*" | head -n 1)
-
             if [ -n "$SRC_RESTORE" ]; then
                 adb shell "rm -f ${FF_ASSETS_DIR}/gameassetbundles/shaders.*" >/dev/null 2>&1
                 adb push "$SRC_RESTORE/." "${FF_DATA_ROOT}/" > /dev/null 2>&1
-
                 adb shell "find '${FF_ASSETS_DIR}/gameassetbundles' -exec touch -t ${DATA_FALSA} {} \; 2>/dev/null" >/dev/null 2>&1
                 adb shell "touch -t ${DATA_FALSA} '${FF_ASSETS_DIR}/fileinfo' 2>/dev/null" >/dev/null 2>&1
-
                 ESTADO[1]=0
                 echo -e "${GREEN}[+] Bypass removido!${NC}"
                 echo -e "${YELLOW}[!] Abra o Free Fire.${NC}"
