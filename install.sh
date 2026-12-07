@@ -17,10 +17,10 @@ DATA_FALSA="202611211357.00"
 LOGCAT_PKG="com.dp.logcatapp"
 
 # --- CHECA DEPENDÊNCIAS ---
-for cmd in adb curl unzip find jq; do
+for cmd in adb curl unzip find; do
     if ! command -v $cmd &> /dev/null; then
         printf "\033c"
-        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip jq${NC}"
+        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip${NC}"
         exit 1
     fi
 done
@@ -60,25 +60,35 @@ if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
     exit 1
 fi
 
-NODE_ID=$(echo "$FIREBASE_RESPONSE" | jq -r "to_entries[] | select(.value.client_key == \"${USER_KEY}\") | .key" | head -n 1)
-STATUS=$(echo "$FIREBASE_RESPONSE" | jq -r "to_entries[] | select(.value.client_key == \"${USER_KEY}\") | .value.status" | head -n 1)
+# Acha o nó e o status da key usando grep
+NODE_ID=$(echo "$FIREBASE_RESPONSE" | grep -o '"[^"]*":{[^}]*"client_key":"'"$USER_KEY"'"' | head -n 1 | cut -d'"' -f2)
+STATUS=$(echo "$FIREBASE_RESPONSE" | grep -A 10 "\"$USER_KEY\"" | grep -o '"status":"[^"]*"' | head -n 1 | cut -d'"' -f4)
 
-if [ -z "$NODE_ID" ] || [ "$NODE_ID" == "null" ] || [ "$STATUS" != "ativada" ]; then
+if [ -z "$NODE_ID" ] || [ "$STATUS" != "ativada" ]; then
     echo -e "${RED}[!] Key inválida, expirada ou banida.${NC}"
     exit 1
 fi
 echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
 sleep 1
 
-# --- ATIVAÇÃO DA DATA (PRIMEIRO USO) ---
-DATA_INICIO=$(echo "$FIREBASE_RESPONSE" | jq -r ".[\"${NODE_ID}\"].data_inicio_servidor")
-if [ "$DATA_INICIO" == "0" ] || [ "$DATA_INICIO" == "null" ] || [ -z "$DATA_INICIO" ]; then
+# --- ATIVAÇÃO DA DATA (BLINDADA) ---
+echo -e "${YELLOW}[*] Verificando data de ativação...${NC}"
+
+DATA_INICIO=$(echo "$FIREBASE_RESPONSE" | grep -o '"data_inicio_servidor":[0-9]*' | head -n 1 | cut -d':' -f2)
+
+if [ -z "$DATA_INICIO" ] || [ "$DATA_INICIO" == "0" ] || [ "$DATA_INICIO" == "null" ]; then
+    echo -e "${YELLOW}[*] Primeiro uso detectado. Iniciando contagem...${NC}"
     AGORA=$(date +%s%3N)
     curl -s -X PATCH -d "{\"data_inicio_servidor\":$AGORA}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
     DATA_INICIO=$AGORA
+    echo -e "${GREEN}[+] Data de ativação registrada!${NC}"
+else
+    echo -e "${GREEN}[+] Contagem já iniciada.${NC}"
 fi
+sleep 1
 
 # --- CAPTURA DE HWID (BLINDADO) ---
+echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
 HWID_TEMP=$(mktemp)
 ( timeout 3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null ) &
 wait
@@ -97,7 +107,9 @@ ANDROID_VER=$(getprop ro.build.version.release 2>/dev/null || echo "Desconhecido
 MAC_ADDR=$(adb shell ip link show wlan0 2>/dev/null | awk '/link\/ether/ {print $2}' | tr '[:lower:]' '[:upper:]')
 if [ -z "$MAC_ADDR" ]; then MAC_ADDR="SEM WIFI"; fi
 
-DIAS_TOTAL=$(echo "$FIREBASE_RESPONSE" | jq -r ".[\"${NODE_ID}\"].dias")
+DIAS_TOTAL=$(echo "$FIREBASE_RESPONSE" | grep -o '"dias":"[0-9]*"' | head -n 1 | cut -d'"' -f4)
+if [ -z "$DIAS_TOTAL" ]; then DIAS_TOTAL=30; fi
+
 AGORA_MS=$(date +%s%3N)
 EXPIRA_MS=$((DATA_INICIO + (DIAS_TOTAL * 24 * 60 * 60 * 1000)))
 RESTANTE_MS=$((EXPIRA_MS - AGORA_MS))
