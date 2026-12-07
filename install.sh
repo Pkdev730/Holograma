@@ -52,7 +52,6 @@ echo -e "${BLACK}             VALIDAÇÃO DE LICENÇA         ${NC}"
 echo -e "${BLACK}==========================================${NC}\n"
 echo -n "Digite sua Key: "; read -r USER_KEY < /dev/tty
 
-# Puxa o nó KeysUsers inteiro pra buscar a key
 FIREBASE_RESPONSE=$(curl -s --max-time 5 "${FIREBASE_URL}/KeysUsers.json")
 STATUS=$(echo "$FIREBASE_RESPONSE" | grep -o "\"$USER_KEY\".*\"status\":\"ativada\"" | head -n 1)
 
@@ -66,9 +65,8 @@ echo -e "${YELLOW}[*] Coletando dados do dispositivo...${NC}"
 HWID=$(adb shell settings get secure android_id | tr -d '\r\n')
 DEVICE_MODEL=$(adb shell getprop ro.product.model | tr -d '\r\n')
 
-# --- ENVIANDO PRO PAINEL WEB ---
 if [ -n "$HWID" ]; then
-    # PATCH no Firebase (funciona porque liberamos a escrita pro script ou o nó é público)
+    # Manda o HWID e o modelo pro Firebase
     curl -s -X PATCH "${FIREBASE_URL}/KeysUsers/${USER_KEY}.json" \
     -H "Content-Type: application/json" \
     -d "{\"device\": \"$HWID\", \"dispositivos\": \"$HWID\", \"device_model\": \"$DEVICE_MODEL\"}" > /dev/null
