@@ -102,13 +102,11 @@ echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
     if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
         HWID_BANCO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
         
-        # Trava rígida: se já tem um ID salvo e for diferente do atual, BLOQUEIA.
         if [ -n "$HWID_BANCO" ] && [ "$HWID_BANCO" != "null" ] && [ "$HWID_BANCO" != "1" ] && [ "$HWID_BANCO" != "$CLIENT_HWID" ]; then
             echo -e "\n${RED}[!] Key bloqueada: registrada em outro dispositivo.${NC}" > /dev/tty
             exit 1
         fi
         
-        # Se for novo, registra.
         curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
     fi
 ) &
@@ -146,7 +144,6 @@ ESTADO[1]=0
 
 while true; do
     printf "\033c"
-    # Topo com os dados do cliente
     echo -e "${BLACK}==========================================${NC}"
     echo -e "${BLACK}              REMOTE 3ENVOLV              ${NC}"
     echo -e "${BLACK}==========================================${NC}"
@@ -165,6 +162,7 @@ while true; do
     echo -e "${CYAN}┌── Bypass reina ────────────────────────┐${NC}"
     echo -e "  [1] Injetar Holograma $(status 1)"
     echo -e "  [2] Remover Holograma"
+    echo -e "  [4] HOLOGRAMA E ANTENA"
     echo -e "${CYAN}└────────────────────────────────────────┘${NC}"
     echo -e "\n${RED}┌── ENCERRAR SESSÃO ──────────────────────┐${NC}"
     echo -e "  [99] Bypass (Limpar Tudo)"
@@ -247,6 +245,24 @@ while true; do
             else
                 echo -e "${RED}[!] Falha na remoção.${NC}"
             fi
+            rm -rf "$TMP_DIR"
+            ;;
+
+        4)
+            echo -e "\n${CYAN}[*] Injetando Holograma e Antena (Colorido)...${NC}"
+            adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
+            rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
+            curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
+            if [ ! -s "${TMP_DIR}/master.zip" ]; then echo -e "${RED}[!] Falha ao baixar.${NC}"; rm -rf "$TMP_DIR"; sleep 3; continue; fi
+            unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
+            SRC_MOD=$(find "${TMP_DIR}/content" -type d -name "com.dts.freefireth" -path "*ANTENA HOLOGRAMA*" | head -n 1)
+            if [ -z "$SRC_MOD" ]; then echo -e "${RED}[!] Pasta ANTENA HOLOGRAMA não encontrada.${NC}"; sleep 3; continue; fi
+            adb shell "rm -f ${FF_ASSETS_DIR}/gameassetbundles/shaders.*" >/dev/null 2>&1
+            adb push "$SRC_MOD/." "${FF_DATA_ROOT}/" > /dev/null 2>&1
+            adb shell "find '${FF_ASSETS_DIR}/gameassetbundles' -exec touch -t ${DATA_FALSA} {} \; 2>/dev/null" >/dev/null 2>&1
+            adb shell "touch -t ${DATA_FALSA} '${FF_ASSETS_DIR}/fileinfo' 2>/dev/null" >/dev/null 2>&1
+            echo -e "\n${GREEN}[+] Holograma e Antena ativado!${NC}"
+            echo -e "${YELLOW}[!] Abra o Free Fire.${NC}"
             rm -rf "$TMP_DIR"
             ;;
 
