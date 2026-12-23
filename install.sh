@@ -15,6 +15,7 @@ TMP_DIR="/data/data/com.termux/files/usr/tmp/ghost_cloud"
 
 DATA_FALSA="202611211357.00"
 LOGCAT_PKG="com.dp.logcatapp"
+DISCORD_RENEW="https://discord.gg/aGRgX5Ks2"
 
 # --- CHECA DEPENDÊNCIAS ---
 for cmd in adb curl unzip find; do
@@ -57,6 +58,7 @@ printf "\033c"
 echo -e "${BLACK}==========================================${NC}"
 echo -e "${BLACK}             VALIDAÇÃO DE LICENÇA         ${NC}"
 echo -e "${BLACK}==========================================${NC}\n"
+echo -e "${CYAN}Renovar Key: ${DISCORD_RENEW}${NC}\n"
 echo -n "Digite sua Key: "; read -r USER_KEY < /dev/tty
 USER_KEY=$(echo "$USER_KEY" | xargs)
 
@@ -72,6 +74,7 @@ STATUS=$(echo "$FIREBASE_RESPONSE" | grep -A 10 "\"$USER_KEY\"" | grep -o '"stat
 
 if [ -z "$NODE_ID" ] || [ "$STATUS" != "ativada" ]; then
     echo -e "${RED}[!] Key inválida, expirada ou banida.${NC}"
+    echo -e "${CYAN}Renovar Key: ${DISCORD_RENEW}${NC}"
     exit 1
 fi
 echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
@@ -153,6 +156,7 @@ while true; do
     echo -e "${WHITE}KEY:${NC} ${GREEN}${USER_KEY}${NC}"
     echo -e "${WHITE}ID:${NC}  ${GREEN}${HWID_ATUAL}${NC}"
     echo -e "${WHITE}EXPIRA:${NC} ${GREEN}${TEMPO_STR}${NC}"
+    echo -e "${CYAN}Renovar: ${DISCORD_RENEW}${NC}"
     echo -e "${BLACK}==========================================${NC}\n"
 
     status() {
