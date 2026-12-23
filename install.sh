@@ -165,7 +165,7 @@ while true; do
     echo -e "  [4] HOLOGRAMA E ANTENA (manutenção)"
     echo -e "${CYAN}└────────────────────────────────────────┘${NC}"
     echo -e "\n${RED}┌── ENCERRAR SESSÃO ──────────────────────┐${NC}"
-    echo -e "  [99] Bypass (Limpar Tudo)"
+    echo -e "  [99] Bypass SS"
     echo -e "${RED}└────────────────────────────────────────┘${NC}"
     echo -e "\n  [0] Sair"
     echo -n "  » Selecione: "
@@ -237,7 +237,7 @@ while true; do
                 adb shell "find '${FF_ASSETS_DIR}/gameassetbundles' -exec touch -t ${DATA_FALSA} {} \; 2>/dev/null" >/dev/null 2>&1
                 adb shell "touch -t ${DATA_FALSA} '${FF_ASSETS_DIR}/fileinfo' 2>/dev/null" >/dev/null 2>&1
                 ESTADO[1]=0
-                echo -e "${GREEN}[+] Bypass removido!${NC}"
+                echo -e "${GREEN}[+] Holograma desativado!${NC}"
                 echo -e "${YELLOW}[!] Abra o Free Fire.${NC}"
             else
                 echo -e "${RED}[!] Falha na remoção.${NC}"
