@@ -203,9 +203,9 @@ while true; do
             echo -n "  » Opção: "
             read -r COR_OPT < /dev/tty
 
-            if [ "$COR_OPT" == "1" ]; then NOME_COR="ROSA"
+            if [ "$COR_OPT" == "1" ]; then NOME_COR="AMARELO"
             elif [ "$COR_OPT" == "2" ]; then NOME_COR="BRANCO"
-            elif [ "$COR_OPT" == "3" ]; then NOME_COR="VERDE"
+            elif [ "$COR_OPT" == "3" ]; then NOME_COR="CIANO"
             else echo -e "${RED}[!] Opção inválida.${NC}"; sleep 2; continue; fi
 
             echo -e "\n${CYAN}[*] Injetando Holograma...${NC}"
