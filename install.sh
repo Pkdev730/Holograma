@@ -162,7 +162,7 @@ while true; do
     echo -e "${CYAN}┌── Bypass reina ────────────────────────┐${NC}"
     echo -e "  [1] Injetar Holograma $(status 1)"
     echo -e "  [2] Remover Holograma"
-    echo -e "  [4] HOLOGRAMA E ANTENA"
+    echo -e "  [4] HOLOGRAMA E ANTENA (manutenção)"
     echo -e "${CYAN}└────────────────────────────────────────┘${NC}"
     echo -e "\n${RED}┌── ENCERRAR SESSÃO ──────────────────────┐${NC}"
     echo -e "  [99] Bypass (Limpar Tudo)"
@@ -197,9 +197,9 @@ while true; do
 
         1)
             echo -e "\n${CYAN}[*] Escolha a cor do Holograma:${NC}"
-            echo -e "  [1] HOLOGRAMA ROSA"
+            echo -e "  [1] HOLOGRAMA AMARELO"
             echo -e "  [2] HOLOGRAMA BRANCO"
-            echo -e "  [3] HOLOGRAMA VERDE"
+            echo -e "  [3] HOLOGRAMA CIANO"
             echo -n "  » Opção: "
             read -r COR_OPT < /dev/tty
 
