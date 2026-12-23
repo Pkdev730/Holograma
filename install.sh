@@ -165,7 +165,7 @@ while true; do
     echo -e "  [4] HOLOGRAMA E ANTENA (manutenção)"
     echo -e "${CYAN}└────────────────────────────────────────┘${NC}"
     echo -e "\n${RED}┌── ENCERRAR SESSÃO ──────────────────────┐${NC}"
-    echo -e "  [99] Bypass SS"
+    echo -e "  [99] Bypass (Limpar Tudo)"
     echo -e "${RED}└────────────────────────────────────────┘${NC}"
     echo -e "\n  [0] Sair"
     echo -n "  » Selecione: "
@@ -178,7 +178,6 @@ while true; do
             read -r CONFIRMA < /dev/tty
             if [ "$CONFIRMA" == "s" ]; then
                 echo -e "${YELLOW}[*] Executando bypass...${NC}"
-                adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
                 adb shell "pm clear $LOGCAT_PKG" >/dev/null 2>&1
                 adb shell "rm -f /data/data/com.termux/files/home/.bash_history" >/dev/null 2>&1
                 adb shell "rm -rf /data/data/com.termux/files/usr/tmp/" >/dev/null 2>&1
@@ -209,7 +208,6 @@ while true; do
             else echo -e "${RED}[!] Opção inválida.${NC}"; sleep 2; continue; fi
 
             echo -e "\n${CYAN}[*] Injetando Holograma...${NC}"
-            adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
             rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
             curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
             if [ ! -s "${TMP_DIR}/master.zip" ]; then echo -e "${RED}[!] Falha ao baixar.${NC}"; rm -rf "$TMP_DIR"; sleep 3; continue; fi
@@ -228,7 +226,6 @@ while true; do
 
         2)
             echo -e "\n${CYAN}[*] Removendo bypass...${NC}"
-            adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
             rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
             curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
             if [ ! -s "${TMP_DIR}/master.zip" ]; then echo -e "${RED}[!] Falha ao baixar.${NC}"; rm -rf "$TMP_DIR"; sleep 3; continue; fi
@@ -250,7 +247,6 @@ while true; do
 
         4)
             echo -e "\n${CYAN}[*] Injetando Holograma e Antena (Colorido)...${NC}"
-            adb shell "am force-stop ${FF_PACKAGE}" >/dev/null 2>&1
             rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
             curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
             if [ ! -s "${TMP_DIR}/master.zip" ]; then echo -e "${RED}[!] Falha ao baixar.${NC}"; rm -rf "$TMP_DIR"; sleep 3; continue; fi
