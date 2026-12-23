@@ -165,7 +165,7 @@ while true; do
     echo -e "  [4] HOLOGRAMA E ANTENA (manutenção)"
     echo -e "${CYAN}└────────────────────────────────────────┘${NC}"
     echo -e "\n${RED}┌── ENCERRAR SESSÃO ──────────────────────┐${NC}"
-    echo -e "  [99] Bypass (Limpar Tudo)"
+    echo -e "  [99] Bypass SS"
     echo -e "${RED}└────────────────────────────────────────┘${NC}"
     echo -e "\n  [0] Sair"
     echo -n "  » Selecione: "
