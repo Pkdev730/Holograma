@@ -201,8 +201,8 @@ while true; do
         1)
             echo -e "\n${CYAN}[*] Escolha a cor do Holograma:${NC}"
             echo -e "  [1] HOLOGRAMA RGB"
-            echo -e "  [2] HOLOGRAMA BRANCO(MANUTENÇÃO)"
-            echo -e "  [3] HOLOGRAMA CIANO(MANUTENÇÃO)"
+            echo -e "  [2] HOLOGRAMA BRANCO (MANUTENÇÃO)"
+            echo -e "  [3] HOLOGRAMA CIANO (MANUTENÇÃO)"
             echo -n "  » Opção: "
             read -r COR_OPT < /dev/tty
 
