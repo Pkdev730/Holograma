@@ -18,94 +18,94 @@ LOGCAT_PKG="com.dp.logcatapp"
 DISCORD_RENEW="https://discord.gg/aGRgX5Ks2"
 
 # --- CHECA DEPENDÊNCIAS ---
-for cmd in adb curl unzip find; do
-    if ! command -v $cmd &> /dev/null; then
+para cmd em adb curl unzip find; faça
+    se ! comando -v  $cmd &> /dev/null; então
         printf "\033c"
-        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip${NC}"
-        exit 1
+        echo -e  " ${RED} [!] Falta: $cmd . Rode: pkg install android-tools curl unzip ${NC} "
+        sair  1
     fi
-done
+feito
 
 printf "\033c"
-echo -e "${BLACK}==========================================${NC}"
-echo -e "${BLACK}              REMOTE 3ENVOLV              ${NC}"
-echo -e "${BLACK}==========================================${NC}\n"
+echo -e  " ${BLACK} ========================================== ${NC} "
+echo -e  " ${BLACK}               REMOTE 3ENVOLV               ${NC} "
+echo -e  " ${BLACK} ========================================== ${NC} \n"
 
 # --- CHECA MANUTENÇÃO GLOBAL ---
-MAINTENANCE=$(curl -s "${FIREBASE_URL}/config/maintenance.json" | tr -d '"')
-if [ "$MAINTENANCE" == "true" ]; then
-    echo -e "${RED}[!] SISTEMA EM MANUTENÇÃO. TENTE NOVAMENTE MAIS TARDE.${NC}"
-    exit 1
+MANUTENÇÃO =$(curl -s " ${FIREBASE_URL} /config/maintenance.json" | tr -d '"' )
+se [ " $MAINTENANCE " == "true" ]; então
+    echo -e  " ${RED} [!] SISTEMA EM MANUTENÇÃO. TENTE NOVAMENTE MAIS TARDE. ${NC} "
+    sair  1
 fi
 
 # --- CONEXÃO ADB ---
-ADB_STATE=$(adb get-state 2>/dev/null | tr -d '\r\n')
-if [ "$ADB_STATE" != "device" ]; then
-    echo -e "${WHITE}Etapa 1: Conexão com o Dispositivo${NC}"
-    echo -e "${YELLOW}ADB não conectado. Configure agora.${NC}\n"
-    echo -n "IP:PORTA de PAREAMENTO: "; read -r PAIR_ADDR < /dev/tty
-    echo -n "Código de 6 dígitos:    "; read -r PAIR_CODE < /dev/tty
-    adb pair $PAIR_ADDR $PAIR_CODE >/dev/null 2>&1
-    echo -n "IP:PORTA de CONEXÃO: "; read -r CONN_ADDR < /dev/tty
-    adb connect $CONN_ADDR >/dev/null 2>&1
-    if [ "$(adb get-state 2>/dev/null | tr -d '\r\n')" != "device" ]; then
-        echo -e "${RED}[!] Falha na conexão.${NC}"; exit 1
+ADB_STATE =$(adb get-state 2>/dev/null | tr -d '\r\n' )
+se [ " $ADB_STATE " != "dispositivo" ]; então
+    echo -e  " ${WHITE} Etapa 1: Conexão com o Dispositivo ${NC} "
+    echo -e  " ${YELLOW} ADB não conectado. Configure agora. ${NC} \n"
+    echo -n  "IP:PORTA de PAREAMENTO: " ; read -r PAIR_ADDR < /dev/tty
+    echo -n  "Código de 6 dígitos: " ; leia -r PAIR_CODE < /dev/tty
+    adb pair $PAIR_ADDR  $PAIR_CODE >/dev/null 2 ​​>&1
+    echo -n  "IP:PORTA DE CONEXÃO:" ; leia -r CONN_ADDR < /dev/tty
+    adb connect $CONN_ADDR >/dev/null 2 ​​>&1
+    se [ " $(adb get-state 2>/dev/null | tr -d '\r\n' ) " != "dispositivo" ]; então
+        echo -e  " ${RED} [!] Falha na conexão. ${NC} " ; saída  1
     fi
 fi
 
 # --- LICENÇA ---
 printf "\033c"
-echo -e "${BLACK}==========================================${NC}"
-echo -e "${BLACK}             VALIDAÇÃO DE LICENÇA         ${NC}"
-echo -e "${BLACK}==========================================${NC}\n"
-echo -e "${CYAN}Renovar Key: ${DISCORD_RENEW}${NC}\n"
-echo -n "Digite sua Key: "; read -r USER_KEY < /dev/tty
-USER_KEY=$(echo "$USER_KEY" | xargs)
+echo -e  " ${BLACK} ========================================== ${NC} "
+echo -e  " ${BLACK}              VALIDAÇÃO DE LICENÇA          ${NC} "
+echo -e  " ${BLACK} ========================================== ${NC} \n"
+echo -e  " ${CYAN} Chave de renovação: ${DISCORD_RENEW}${NC} \n"
+echo -n  "Digite sua chave: " ; read -r USER_KEY < /dev/tty
+USER_KEY =$(echo " $USER_KEY " | xargs)
 
-FIREBASE_RESPONSE=$(curl -s --max-time 5 "${FIREBASE_URL}/KeysUsers.json")
+FIREBASE_RESPONSE =$(curl -s --max-time 5 " ${FIREBASE_URL} /KeysUsers.json" )
 
-if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
-    echo -e "${RED}[!] Erro ao conectar no servidor de licenças.${NC}"
-    exit 1
+se echo " $FIREBASE_RESPONSE " | grep -q  "error" ; então
+    echo -e  " ${RED} [!] Erro ao conectar no servidor de licenças. ${NC} "
+    sair  1
 fi
 
-NODE_ID=$(echo "$FIREBASE_RESPONSE" | grep -o '"[^"]*":{[^}]*"client_key":"'"$USER_KEY"'"' | head -n 1 | cut -d'"' -f2)
-STATUS=$(echo "$FIREBASE_RESPONSE" | grep -A 10 "\"$USER_KEY\"" | grep -o '"status":"[^"]*"' | head -n 1 | cut -d'"' -f4)
+NODE_ID =$(echo " $FIREBASE_RESPONSE " | grep -o '"[^"]*":{[^}]*"client_key":"'" $USER_KEY "'"' | head -n 1 | cut -d '"' -f2)
+STATUS =$(echo " $FIREBASE_RESPONSE " | grep -A 10 "\" $USER_KEY \"" | grep -o '"status":"[^"]*"' | head -n 1 | cut -d '"' -f4)
 
-if [ -z "$NODE_ID" ] || [ "$STATUS" != "ativada" ]; then
-    echo -e "${RED}[!] Key inválida, expirada ou banida.${NC}"
-    echo -e "${CYAN}Renovar Key: ${DISCORD_RENEW}${NC}"
-    exit 1
+se [ -z  " $NODE_ID " ] || [ " $STATUS " != "ativada" ]; então
+    echo -e "${RED}[!] Chave inválida, expirada ou banida.${NC}"
+    echo -e "${CYAN}Chave Renovar: ${DISCORD_RENEW}${NC}"
+    sair 1exit 1
 fi
-echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
-sleep 1
+echo -e "${GREEN}[+] Acesso Autorizado!${NC}"-e "${GREEN}[+] Acesso Autorizado!${NC}"
+dormir 11
 
 # --- ATIVAÇÃO DA DATA ---
-echo -e "${YELLOW}[*] Verificando data de ativação...${NC}"
-DATA_INICIO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/data_inicio_servidor.json" | tr -d '"')
+echo -e "${YELLOW}[*] Verificando dados de ativação...${NC}"-e "${YELLOW}[*] Verificando data de ativação...${NC}"
+DATA_INICIO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/data_inicio_servidor.json" | tr -d '"')=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/data_inicio_servidor.json" | tr -d '"')
 
-if [ -z "$DATA_INICIO" ] || [ "$DATA_INICIO" == "null" ] || [ "$DATA_INICIO" == "0" ]; then
-    AGORA=$(date +%s%3N)
-    curl -s -X PATCH -d "{\"data_inicio_servidor\":$AGORA}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
-    DATA_INICIO=$AGORA
-    echo -e "${GREEN}[+] Data de ativação registrada!${NC}"
-else
-    echo -e "${GREEN}[+] Contagem já iniciada.${NC}"
+se [ -z "$DATA_INICIO" ] || [ "$DATA_INICIO" == "nulo" ] || [ "$DATA_INICIO" == "0"]; então [ -z "$DATA_INICIO" ] || [ "$DATA_INICIO" == "null" ] || [ "$DATA_INICIO" == "0" ]; then
+    AGORA=$(date +%s%3N)AGORA=$(date +%s%3N)
+    curl -s -X PATCH -d "{\"data_inicio_servidor\":$AGORA}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1-s -X PATCH -d "{\"data_inicio_servidor\":$AGORA}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
+    DATA_INICIO=$AGORADATA_INICIO=$AGORA
+    echo -e "${GREEN}[+] Dados de ativação registrados!${NC}"-e "${GREEN}[+] Data de ativação registrada!${NC}"
+outro
+    echo -e "${GREEN}[+] Contagem já iniciada.${NC}"-e "${GREEN}[+] Contagem já iniciada.${NC}"
 fi
-sleep 1
+dormir 11
 
 # --- CAPTURA DE HWID ISOLADA (COM TRAVA RÍGIDA) ---
-echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
+echo -e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"-e "${YELLOW}[*] Registrando dispositivo no servidor...${NC}"
 (
-    HWID_TEMP=$(mktemp)
-    timeout 3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null
-    CLIENT_HWID=$(cat "$HWID_TEMP" | tr -d '\r\n')
-    rm -f "$HWID_TEMP"
+    HWID_TEMP=$(mktemp)HWID_TEMP=$(mktemp)
+    timeout 3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null
+    CLIENT_HWID=$(cat "$HWID_TEMP" | tr -d '\r\n')CLIENT_HWID=$(cat "$HWID_TEMP" | tr -d '\r\n')
+    rm -f "$HWID_TEMP"-f "$HWID_TEMP"
 
-    if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
-        HWID_BANCO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
+    se [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; entãoif [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
+        HWID_BANCO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')HWID_BANCO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
         
-        if [ -n "$HWID_BANCO" ] && [ "$HWID_BANCO" != "null" ] && [ "$HWID_BANCO" != "1" ] && [ "$HWID_BANCO" != "$CLIENT_HWID" ]; then
+        se [ -n "$HWID_BANCO" ] && [ "$HWID_BANCO" != "null" ] && [ "$HWID_BANCO" != "1" ] && [ "$HWID_BANCO" != "$CLIENT_HWID" ]; entãoif [ -n "$HWID_BANCO" ] && [ "$HWID_BANCO" != "null" ] && [ "$HWID_BANCO" != "1" ] && [ "$HWID_BANCO" != "$CLIENT_HWID" ]; then
             echo -e "\n${RED}[!] Key bloqueada: registrada em outro dispositivo.${NC}" > /dev/tty
             exit 1
         fi
@@ -202,13 +202,13 @@ while true; do
             echo -e "\n${CYAN}[*] Escolha a cor do Holograma:${NC}"
             echo -e "  [1] HOLOGRAMA RGB"
             echo -e "  [2] HOLOGRAMA BRANCO (MANUTENÇÃO)"
-            echo -e "  [3] HOLOGRAMA CIANO (MANUTENÇÃO)"
+            echo -e "  [3] HOLOGRAMA AZUL"
             echo -n "  » Opção: "
             read -r COR_OPT < /dev/tty
 
             if [ "$COR_OPT" == "1" ]; then NOME_COR="RGB"
             elif [ "$COR_OPT" == "2" ]; then NOME_COR="BRANCO"
-            elif [ "$COR_OPT" == "3" ]; then NOME_COR="CIANO"
+            elif [ "$COR_OPT" == "3" ]; then NOME_COR="AZUL"
             else echo -e "${RED}[!] Opção inválida.${NC}"; sleep 2; continue; fi
 
             echo -e "\n${CYAN}[*] Injetando Holograma...${NC}"
